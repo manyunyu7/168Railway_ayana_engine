@@ -66,6 +66,8 @@ public:
   const std::vector<TrainLabel>& labels() const { return labels_; }   // one per train, front vehicle centre + 4.5 m
   const std::vector<TrainLight>& lights() const { return lights_; }
   float doorTime(const std::string& trainId) const { auto it = doors_.find(trainId); return it == doors_.end() ? 0.f : it->second; }
+  // Ray-pick interactive 3D controls inside the currently ridden locomotive cab (CamMode::Kabin).
+  bool pickCabControl(const Ray& ray, std::string& controlOut) const;
   unsigned drawn = 0, culledVehicles = 0;   // per draw() stats
   static vec3 boxColor(const std::string& sarana, bool loco);
 private:
@@ -91,6 +93,7 @@ private:
   std::map<std::string, int> tingkat_;
   CullCount cacah_;
   vec3 cullEye_; float cullFogFar_ = 0, cullRef_ = 0; std::string cullSubject_; bool cullValid_ = false, cabView_ = false;
+  int cabVehicleIdx_ = -1;
   void drawCab(ModelRenderer& r, const VehicleInstance& v, const mat4& base, const std::vector<mat4>* pose, const Frustum* frustum);
 };
 

@@ -112,6 +112,8 @@ std::vector<Material> cabMaterialsFor(const std::string& slotId, const std::vect
   for (Material& m : out) {
     if (!duaSisi) m.doubleSided = false;
     if (kaca && std::regex_search(m.name, re)) { m.alphaMode = AlphaMode::Blend; m.baseColor.w = RollingStock::KACA_OPASITAS; }
+    // Self-illuminated cab LCD screens (GE SDIS/IFD + Waystation radio) stay crisp day & night inside the cab.
+    if (m.name.find("SDIS") != std::string::npos || m.name.find("sdis") != std::string::npos) m.unlit = true;
   }
   return out;
 }
@@ -219,14 +221,28 @@ const VehicleProto* RollingStock::proto(const std::string& slotId) {
 
   // interior nodes (sakelarInterior): by node name (the GPU model keeps no mesh names; the GLTF loader named the
   // three.js Mesh after the node, so `SM_CC206_Interior.005` is a node name)
-  for (size_t i = 0; i < body->nodes.size(); ++i)
-    if (body->nodes[i].mesh >= 0 && isInteriorName(body->nodes[i].name)) p.interiorNodes.push_back((int)i);
+  for (size_t i = 0; i < body->nodes.size(); ++i) {
+    if (body->nodes[i].mesh < 0) continue;
+    const std::string& nm = body->nodes[i].name;
+    if (isInteriorName(nm)) p.interiorNodes.push_back((int)i);
+    // Interactive 3D cab control nodes: `...cab.<name>_f` (+1) / `...cab.<name>_r` (-1)
+    std::string lo; lo.reserve(nm.size());
+    for (unsigned char c : nm) lo += (char)std::tolower(c);
+    size_t pos = lo.find("cab.");
+    if (pos != std::string::npos && lo.size() > pos + 6) {
+      std::string tail = lo.substr(pos + 4);
+      int end = 0;
+      if (tail.size() > 2 && tail.compare(tail.size() - 2, 2, "_f") == 0) { end = 1; tail.resize(tail.size() - 2); }
+      else if (tail.size() > 2 && tail.compare(tail.size() - 2, 2, "_r") == 0) { end = -1; tail.resize(tail.size() - 2); }
+      if (end != 0 && !tail.empty()) p.cabControls.push_back({tail, end, (int)i});
+    }
+  }
   // cab materials (sisiTunggal): the catalog slot decides (the alias `krl-kuha` -> nryJr205KuhaBadan too)
   p.cabMaterials = cabMaterialsFor(slotId, body->materials);
 
   // clips: doors (`pintu-kiri|kanan`) are scrubbed per frame; pantographs (`panto-*`) baked folded are
-  // frozen at the last frame (a KRL in service is always on the wire)
-  if (!body->animations.empty()) {
+  // frozen at the last frame (a KRL in service is always on the wire). Also init restPose when cab controls exist.
+  if (!body->animations.empty() || !p.cabControls.empty()) {
     restPose(body->nodes, p.restLocal);
     for (size_t i = 0; i < body->animations.size(); ++i) {
       const Animation& a = body->animations[i];
@@ -236,8 +252,8 @@ const VehicleProto* RollingStock::proto(const std::string& slotId) {
     computeWorld(body->nodes, body->roots, p.restLocal, p.restWorld);
   }
   if (!p.interiorNodes.empty()) { p.worldFar = p.restWorld.empty() ? body->world : p.restWorld; sembunyikanInterior(p, p.worldFar); }
-  std::printf("[stock] %s: panjang %.2f m, size %.2f x %.2f x %.2f, %zu parts, %zu cargo points, %zu lights%s, %zu door clips%s, %zu interior nodes\n", slotId.c_str(), p.panjang, p.size.x, p.size.y, p.size.z, p.parts.size(),
-              p.muatan.size(), p.lights.size(), p.lightsFromModel ? "" : " (synthetic)", p.doorClips.size(), p.restWorld.empty() ? "" : ", animated", p.interiorNodes.size());
+  std::printf("[stock] %s: panjang %.2f m, size %.2f x %.2f x %.2f, %zu parts, %zu cargo points, %zu lights%s, %zu door clips%s, %zu interior nodes, %zu cab controls\n", slotId.c_str(), p.panjang, p.size.x, p.size.y, p.size.z, p.parts.size(),
+              p.muatan.size(), p.lights.size(), p.lightsFromModel ? "" : " (synthetic)", p.doorClips.size(), p.restWorld.empty() ? "" : ", animated", p.interiorNodes.size(), p.cabControls.size());
   protos_[slotId] = p;
   return &protos_[slotId];
 }

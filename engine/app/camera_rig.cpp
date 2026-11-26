@@ -36,7 +36,7 @@ CamProfile camProfile(CamMode m) {
   switch (m) {
     case CamMode::Orang:   return {"Orang ketiga", 0.1f, 12000, 60, false, 400, 5000, 12};
     case CamMode::Jalan:   return {"Jalan-jalan", 0.1f, 12000, 70, false, 400, 5000, 999};
-    case CamMode::Kabin:   return {"Kabin", 0.15f, 12000, 62, false, 500, 6000, 26};
+    case CamMode::Kabin:   return {"Kabin", 0.08f, 12000, 62, false, 500, 6000, 26};
     case CamMode::Samping: return {"Samping", 0.5f, 20000, 52, false, 700, 9000, 7};
     case CamMode::Atas:    return {"Atas", 1, 40000, 52, true, 0, 0, 5};
     case CamMode::Ekor:    return {"Ekor", 0.5f, 20000, 52, false, 700, 9000, 8};
@@ -46,7 +46,7 @@ CamProfile camProfile(CamMode m) {
 
 MataKabin mataKabin(const std::string& k) {
   if (k == "cc201" || k == "cc203") return {2.4f, 3.05f, 0.6f};
-  if (k == "cc206") return {0, 3.05f, 0.6f};
+  if (k == "cc206") return {1.58f, 2.94f, 0.60f};
   if (k == "krl-kuha") return {0.5f, 2.75f, -0.55f};
   return {2.2f, 3.2f, 0};   // MATA_BAWAAN
 }

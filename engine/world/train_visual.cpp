@@ -111,6 +111,7 @@ void TrainVisuals::shutdown() {
 
 void TrainVisuals::update(const SimState& st, const WorldOrigin& origin, const RailProfile* rail, double timeScale) {
   vehicles_.clear(); labels_.clear(); lights_.clear(); markers_.clear(); poses_.clear();
+  cabVehicleIdx_ = -1;
   // Doors advance in SIM time (a fast clock = fast doors); a clock jump backwards (set clock) resets them.
   float dtSim = 0;
   if (lastClock_ >= 0 && st.clock >= lastClock_ && st.clock - lastClock_ < 3600) dtSim = (float)(st.clock - lastClock_);
@@ -214,6 +215,50 @@ void TrainVisuals::update(const SimState& st, const WorldOrigin& origin, const R
           }
           inst.pose = idx;
         } else if (!p.doorClips.empty()) doorDuration_ = std::max(doorDuration_, p.doorDuration);
+        // Live 3D cab control animation for the ridden locomotive (throttle, reverser, brakes, horn, switches, needle)
+        if (inst.kabin && !p.cabControls.empty() && !p.restLocal.empty()) {
+          std::vector<mat4> local = p.restLocal;
+          if (!p.doorClips.empty() && tPintu > 0)
+            for (int c : p.doorClips) scrubAnimation(p.body->nodes, p.body->animations[(size_t)c], tPintu, local);
+          const SimCabControls& cb = t.cab;
+          const float speedKmh = std::fabs(t.speed) * 3.6f;
+          for (const CabControlNode& cc : p.cabControls) {
+            if (cc.nodeIdx < 0 || (size_t)cc.nodeIdx >= local.size()) continue;
+            mat4 delta;
+            if (cc.control == "throttle") {
+              float deg = cb.dynBrake > 0.05f ? (5.f + cb.dynBrake * 3.8f) : (-cb.throttle * 5.2f);
+              delta = rotationZ(radians(deg));
+            } else if (cc.control == "reverser") {
+              delta = rotationZ(radians((float)(-cb.reverser) * 28.f));
+            } else if (cc.control == "autobr") {
+              delta = rotationZ(radians(cb.autoBrake * 17.f));
+            } else if (cc.control == "indbr") {
+              delta = rotationZ(radians(cb.indBrake * 38.f));
+            } else if (cc.control == "horn") {
+              if (cb.horn) delta = mat4::translation({0, -0.010f, 0});
+            } else if (cc.control == "emergency") {
+              if (cb.emergency || cb.autoBrake >= 2.9f) delta = mat4::translation({0, -0.015f, 0});
+            } else if (cc.control == "headlight") {
+              delta = mat4::rotationY(radians(-40.f + (float)cb.headlight * 40.f));
+            } else if (cc.control == "wiper") {
+              if (cb.wiper) delta = mat4::rotationY(radians(45.f));
+            } else if (cc.control == "sand") {
+              if (cb.sand) delta = mat4::translation({0, -0.008f, 0});
+            } else if (cc.control == "bell") {
+              if (cb.bell) delta = mat4::translation({0, -0.008f, 0});
+            } else if (cc.control == "deadman") {
+              if (cb.deadman) delta = rotationZ(radians(-14.f));
+            } else if (cc.control == "needle") {
+              float frac = std::clamp(speedKmh / 140.f, 0.f, 1.f);
+              delta = mat4::rotationX(radians(-125.f + frac * 250.f));
+            }
+            local[(size_t)cc.nodeIdx] = local[(size_t)cc.nodeIdx] * delta;
+          }
+          poses_.emplace_back();
+          computeWorld(p.body->nodes, p.body->roots, local, poses_.back());
+          inst.pose = (int)poses_.size() - 1;
+          cabVehicleIdx_ = (int)vehicles_.size();
+        }
         bodyL = p.size.x * k; bodyW = p.size.z * k;
         lightCentre = {cx, hy + 0.02f, cz}; lightPts = &p.lights;
       } else {
@@ -225,10 +270,11 @@ void TrainVisuals::update(const SimState& st, const WorldOrigin& origin, const R
       // Head / tail lamps (pasangLampuKA): no roll in the lamp frame, flipped ends for the rear cab
       if (kepala || ekor) {
         mat4 lf = mat4::translation(lightCentre) * mat4::rotationY(yawM) * rotationZ(pitchM);
+        const bool sorotMati = t.cab.valid && t.cab.headlight == 0;
         for (const LightPoint& lp : *lightPts) {
           int ujung = balik ? -lp.end : lp.end;
           bool tail = lp.role == LightRole::Akhiran;
-          bool nyala = tail ? (ekor && ujung == -1) : (kepala && ujung == 1);
+          bool nyala = tail ? (ekor && ujung == -1) : (kepala && ujung == 1 && !sorotMati);
           if (!nyala) continue;
           lights_.push_back({lf.transformPoint(lp.pos * k), {ux * (float)ujung, 0, uz * (float)ujung}, tail});
         }
@@ -331,6 +377,41 @@ void TrainVisuals::draw(ModelRenderer& r, const Frustum* frustum) {
     else r.drawMesh(s21Plate_, red, {}, f);
   }
   drawLights(r);
+}
+
+bool TrainVisuals::pickCabControl(const Ray& ray, std::string& controlOut) const {
+  if (cabVehicleIdx_ < 0 || (size_t)cabVehicleIdx_ >= vehicles_.size()) return false;
+  const VehicleInstance& v = vehicles_[(size_t)cabVehicleIdx_];
+  if (!v.proto || v.proto->cabControls.empty()) return false;
+  const VehicleProto& p = *v.proto;
+  const GpuModel& m = *p.body;
+  const std::vector<mat4>& world = (v.pose >= 0 && (size_t)v.pose < poses_.size()) ? poses_[(size_t)v.pose] : m.world;
+  const mat4 base = v.place * mat4::scale({v.scale, v.scale, v.scale}) * p.normalize;
+  float bestT = 2.6f;   // ignore controls in the opposite cab (~15 m away)
+  const std::string* bestCtrl = nullptr;
+  constexpr float PAD = 0.022f;   // comfortable click/drag margin around small buttons & switches
+  for (const CabControlNode& cc : p.cabControls) {
+    if (cc.control == "needle") continue;
+    if (cc.nodeIdx < 0 || (size_t)cc.nodeIdx >= world.size()) continue;
+    int mi = m.nodes[(size_t)cc.nodeIdx].mesh;
+    if (mi < 0 || (size_t)mi >= m.meshes.size()) continue;
+    AABB lb;
+    for (const GpuPrimitive& pr : m.meshes[(size_t)mi].primitives) lb.expand(pr.bounds);
+    if (!lb.valid()) continue;
+    lb.min -= vec3{PAD, PAD, PAD};
+    lb.max += vec3{PAD, PAD, PAD};
+    mat4 invNode = (base * world[(size_t)cc.nodeIdx]).inverse();
+    vec3 lo = invNode.transformPoint(ray.origin);
+    vec3 ld = invNode.transformPoint(ray.origin + ray.dir) - lo;
+    float t = 0;
+    if (intersect(Ray{lo, ld}, lb, t) && t >= 0.f && t < bestT) {
+      bestT = t;
+      bestCtrl = &cc.control;
+    }
+  }
+  if (!bestCtrl) return false;
+  controlOut = *bestCtrl;
+  return true;
 }
 
 } // namespace eng

@@ -630,6 +630,11 @@ KEEP const char* eng_camera_json(void) {
 // ---- picking ----
 KEEP const char* eng_pick(float x, float y) {
   if (!g || !g->ready || !g->viewValid) return "";
+  if (g->rig.mode == CamMode::Kabin && g->w > 0 && g->h > 0) {
+    std::string ctrl;
+    if (g->scene.trains().pickCabControl(screenRay(x / (float)g->w, y / (float)g->h, g->viewProj.inverse()), ctrl))
+      return ret("cab:" + ctrl);
+  }
   if (g->scene.meja().count() && g->w > 0 && g->h > 0) {   // a board under the cursor beats the world objects (mejaLayan3d kena)
     MejaBoard::RayHit mh;
     if (g->scene.meja().pick(screenRay(x / (float)g->w, y / (float)g->h, g->viewProj.inverse()), mh)) {

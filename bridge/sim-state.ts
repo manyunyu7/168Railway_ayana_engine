@@ -131,6 +131,26 @@ export function trainState(deps: SimStateDeps, world: any, session: any, t: any)
     nextStop: stop ? stop.trackmark : null,
     tungguS40: !!t.tungguS40, s40Siap: !!t.s40Siap, s40Diberi: !!t.s40Diberi,
     istirahat: !!t.istirahat?.(session.clock),   // parked consist (lights off, doors closed)
+    cab: (() => {
+      const manual = t.kendali === 'manual';
+      const aiThr = t.speed > 0.2 ? Math.min(8, Math.max(1, Math.round((t.speed / Math.max(1, t.maxSpeed || 28)) * 8))) : 0;
+      const aiRem = t.speed < 0.1 ? 2 : 0;
+      const rem = manual ? (t.remNotch ?? 0) : aiRem;
+      return {
+        throttle: manual ? (t.throttle ?? 0) : aiThr,
+        dynBrake: manual ? (t.remDinamik ?? 0) : 0,
+        autoBrake: rem,
+        indBrake: manual ? (t.remIndep ?? 0) : 0,
+        reverser: manual ? (t.reverser ?? 1) : 1,
+        horn: !!t.klaksonAktif,
+        emergency: rem >= 3,
+        headlight: t.lampuKabin ?? 2,
+        wiper: !!t.wiperAktif,
+        sand: !!t.pasirAktif,
+        bell: !!t.loncengAktif,
+        deadman: !!t.deadmanAktif,
+      };
+    })(),
     vehicles,
   };
 }

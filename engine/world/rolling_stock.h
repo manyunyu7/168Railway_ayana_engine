@@ -22,6 +22,8 @@ struct CargoSlot { mat4 local; std::vector<GpuModel*> varian; };
 // `muka` = ditch light, `akhiran` = tail light. `end` = which end of the body (+1 = +X, the front).
 enum class LightRole : uint8_t { Sorot, Muka, Akhiran };
 struct LightPoint { LightRole role; int end; vec3 pos; };   // pos in normalised body space (unscaled)
+// Interactive 3D cab control node (`SM_CC206_Interior_cab.<control>_f/_r`): animated from SimCabControls & ray-picked.
+struct CabControlNode { std::string control; int end = 1; int nodeIdx = -1; };
 
 struct VehicleProto {
   GpuModel* body = nullptr;
@@ -45,6 +47,7 @@ struct VehicleProto {
   // them apart and the two walls fight for pixels. `worldFar` = the rest pose with those nodes collapsed to a
   // point (zero scale: nothing rasterises, no renderer change); empty when the body has no interior node.
   std::vector<int> interiorNodes;
+  std::vector<CabControlNode> cabControls;
   std::vector<mat4> worldFar;
   // Cab view (dunia3dKonst.ts KACA_KABIN / KULIT_DUA_SISI, keretaVisual3d.ts sisiTunggal): the body's materials
   // as seen from INSIDE — single-sided so the skin does not hide the world (unless the slot is in

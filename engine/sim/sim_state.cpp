@@ -1,4 +1,5 @@
 #include "engine/sim/sim_state.h"
+#include <cmath>
 
 namespace eng {
 
@@ -19,6 +20,22 @@ SimState parseSimState(const Json& j) {
     tr.dir = t["dir"].intOr(1);
     tr.tungguS40 = t["tungguS40"].boolOr(false); tr.s40Siap = t["s40Siap"].boolOr(false);
     tr.istirahat = t["istirahat"].boolOr(false);
+    const Json& cb = t["cab"];
+    if (cb.isObject()) {
+      tr.cab.valid = true;
+      tr.cab.throttle = (float)cb["throttle"].numberOr(0);
+      tr.cab.dynBrake = (float)cb["dynBrake"].numberOr(0);
+      tr.cab.autoBrake = (float)cb["autoBrake"].numberOr(0);
+      tr.cab.indBrake = (float)cb["indBrake"].numberOr(0);
+      tr.cab.reverser = cb["reverser"].intOr(1);
+      tr.cab.horn = cb["horn"].boolOr(false);
+      tr.cab.emergency = cb["emergency"].boolOr(false);
+      tr.cab.headlight = cb["headlight"].intOr(2);
+      tr.cab.wiper = cb["wiper"].boolOr(false);
+      tr.cab.sand = cb["sand"].boolOr(false);
+      tr.cab.bell = cb["bell"].boolOr(false);
+      tr.cab.deadman = cb["deadman"].boolOr(false);
+    }
     for (const Json& v : t["vehicles"].arr) {
       SimVehicle vh;
       vh.model = v["model"].stringOr(""); vh.kind = v["kind"].stringOr("");

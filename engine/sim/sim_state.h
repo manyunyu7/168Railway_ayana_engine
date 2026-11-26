@@ -18,6 +18,21 @@ struct SimVehicle {
   float t1 = 0, t2 = 0;           // track tangent angle (world XY) at the front / rear coupler
   bool balik = false;             // facing-sensitive loco (CC 201/203) running reversed: model turned 180°
 };
+struct SimCabControls {
+  bool valid = false;
+  float throttle = 0;   // 0..8
+  float dynBrake = 0;   // 0..8
+  float autoBrake = 0;  // 0..3 (0=lepas, 1=½, 2=penuh, 3=darurat)
+  float indBrake = 0;   // 0..1
+  int reverser = 1;     // -1=mundur, 0=netral, 1=maju
+  bool horn = false;
+  bool emergency = false;
+  int headlight = 2;    // 0=mati, 1=redup, 2=terang
+  bool wiper = false;
+  bool sand = false;
+  bool bell = false;
+  bool deadman = false;
+};
 struct SimTrain {
   std::string id, no, name, consist, state, hold, seg;
   int kelas = 0;
@@ -26,6 +41,7 @@ struct SimTrain {
   int dir = 1;
   bool tungguS40 = false, s40Siap = false;   // Semboyan 40 gate: waiting / button may be offered
   bool istirahat = false;                    // parked consist waiting for a later departure (lights off)
+  SimCabControls cab;
   std::vector<SimVehicle> vehicles;
 };
 struct SimPoint { std::string id, lockedBy; int setting = 0; };
