@@ -270,8 +270,18 @@ class Ayana implements AyanaEngineSink, AyanaCommandSink {
 
   /// Creates the texture, hands its Surface to the engine and starts the render thread.
   /// The font must be installed *before* this: the engine loads it inside eng_init.
-  Future<int> start({required int width, required int height, double dpr = 1.0, int quality = 2}) async {
-    if (_textureId != null) return _textureId!;
+  // Dua build pertama AyanaView sama-sama memanggil start() sebelum `create` yang pertama sempat menjawab;
+  // tanpa ini panggilan kedua sampai ke native dan ditolak "busy, a texture already exists" — mesin hidup,
+  // tapi layar menampilkan galat. Panggilan yang sedang berjalan dipakai bersama.
+  Future<int>? _memulai;
+
+  Future<int> start({required int width, required int height, double dpr = 1.0, int quality = 2}) {
+    if (_textureId != null) return Future<int>.value(_textureId!);
+    return _memulai ??= _mulai(width: width, height: height, dpr: dpr, quality: quality)
+        .whenComplete(() => _memulai = null);
+  }
+
+  Future<int> _mulai({required int width, required int height, required double dpr, required int quality}) async {
     await setFont(await rootBundle.load('packages/ayana/assets/font.efnt'));
     // Both are remembered by the engine until eng_init runs on the render thread, so they are already
     // in force when the world is built — which is the only moment they matter.
