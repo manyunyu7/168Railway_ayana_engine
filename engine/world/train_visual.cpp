@@ -7,7 +7,7 @@
 #include <utility>
 
 // KRL berkabin (Kuha/Tc) — cermin KRL_BERKABIN di ppka-wannabe-2/src/tiga/armada.ts
-static bool krlBerkabin(const std::string& m) { return m == "nryJr205KuhaBadan" || m == "nkJr205KuhaBadan" || m == "nkTm6000TcBadan"; }
+static bool krlBerkabin(const std::string& m) { return m == "nryJr205KuhaBadan" || m == "nkJr205KuhaBadan" || m == "nkTm6000TcBadan" || m == "inkaCli225TcBadan"; }
 
 namespace eng {
 
