@@ -6,6 +6,9 @@
 #include <cstring>
 #include <utility>
 
+// KRL berkabin (Kuha/Tc) — cermin KRL_BERKABIN di ppka-wannabe-2/src/tiga/armada.ts
+static bool krlBerkabin(const std::string& m) { return m == "nryJr205KuhaBadan" || m == "nkJr205KuhaBadan" || m == "nkTm6000TcBadan"; }
+
 namespace eng {
 
 namespace {
@@ -176,7 +179,7 @@ void TrainVisuals::update(const SimState& st, const WorldOrigin& origin, const R
       // sarana id (`krl-kuha`) when no fleet model applies, the catalog slot otherwise: compare both.
       const char* slot = AssetCatalog::saranaSlot(v.model);
       // A facing-sensitive loco running reversed (`balik`, CC 201/203 "short hood") turns the same way.
-      const bool kuhaEkor = (v.model == "nryJr205KuhaBadan" || (slot && !std::strcmp(slot, "nryJr205KuhaBadan"))) && vi + 1 == nCars;
+      const bool kuhaEkor = (krlBerkabin(v.model) || (slot && krlBerkabin(slot))) && vi + 1 == nCars;
       const bool balik = kuhaEkor != v.balik;
       float yawM = yaw + (balik ? PI : 0), pitchM = balik ? -pitch : pitch, rollM = balik ? -roll : roll;
       VehicleInstance inst;

@@ -142,7 +142,7 @@ const char* AssetCatalog::saranaSlot(const std::string& id) {
     {"cc201", "loko201"}, {"cc203", "loko203"},
     {"cc204", "loko203"},  // CC 204 belum punya model: pinjam CC 203 (bodi GE sekeluarga)
     {"cc206", "loko206"},
-    {"krl-kuha", "nryJr205KuhaBadan"}, {"krl-moha", "nryJr205MohaBadan"}, {"krl-moha-p", "nryJr205MpBadan"},
+    {"krl-kuha", "nkJr205KuhaBadan"}, {"krl-moha", "nkJr205MohaBadan"}, {"krl-moha-p", "nkJr205MpBadan"},   // JR 205 mini (2026-12-08); nryJr205* tetap di katalog
     {"k1", "kereta"}, {"k3", "kereta"}, {"m1", "makan"}, {"p", "pembangkit"}, {"gd", "gerbong"}, {"d14", "atpD14Jaladara"}};
   for (const auto& [k, v] : table) if (id == k) return v;
   return nullptr;
